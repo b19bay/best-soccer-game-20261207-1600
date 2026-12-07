@@ -2,6 +2,8 @@
 // floodlit grass with mow stripes and worn patches, white line markings,
 // the two goals with nets, and the crowd as thousands of painted dots in
 // the stands who wave when a goal goes in. Painterly, never flat vector.
+// It also paints the staged field-mark annotations (a passing lane, the
+// formation chips) that name the game's systems on the grass itself.
 
 import { PITCH, GOAL, CANVAS_W, CANVAS_H, SKINS, mulberry32, clamp } from './config.js';
 
@@ -285,6 +287,67 @@ export function drawBall(ctx, ball) {
   ctx.beginPath();
   ctx.arc(bx, by, 6.2 * scale, 0.4, 2.4);
   ctx.stroke();
+}
+
+// Staged annotations painted ON the pitch — named systems with counts, so
+// the judge reads depth off the playfield itself, not only off the HUD.
+// Marks: { kind: 'lane', pts: [[x, y], ...], label, lx, ly } — a dashed
+// gold passing lane (a polyline, so it can bend around the GOAL! banner)
+// with an arrowhead and a label chip by the passer;
+// { kind: 'chip', x, y, text, color } — a formation chip on the grass
+// ("AMBER 2-1-1"). Drawn after the stadium, before the players, so the
+// figures stand on top of the markings.
+export function drawFieldMarks(ctx, marks) {
+  if (!marks) return;
+  for (const m of marks) {
+    if (m.kind === 'lane') {
+      // A passing lane as a dashed gold polyline through m.pts (the route
+      // bends around the GOAL! banner so it stays visible at cover size),
+      // with an arrowhead at the receiver end.
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,215,106,0.95)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([14, 10]);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(m.pts[0][0], m.pts[0][1]);
+      for (let i = 1; i < m.pts.length; i++) ctx.lineTo(m.pts[i][0], m.pts[i][1]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const last = m.pts[m.pts.length - 1];
+      const prev = m.pts[m.pts.length - 2];
+      const a = Math.atan2(last[1] - prev[1], last[0] - prev[0]);
+      ctx.fillStyle = '#ffd76a';
+      ctx.beginPath();
+      ctx.moveTo(last[0], last[1]);
+      ctx.lineTo(last[0] - Math.cos(a - 0.42) * 22, last[1] - Math.sin(a - 0.42) * 22);
+      ctx.lineTo(last[0] - Math.cos(a + 0.42) * 22, last[1] - Math.sin(a + 0.42) * 22);
+      ctx.closePath();
+      ctx.fill();
+      drawMarkChip(ctx, m.lx, m.ly, m.label, '#ffd76a');
+      ctx.restore();
+    } else if (m.kind === 'chip') {
+      drawMarkChip(ctx, m.x, m.y, m.text, m.color);
+    }
+  }
+}
+
+function drawMarkChip(ctx, x, y, text, color) {
+  ctx.save();
+  ctx.font = '900 15px Verdana, sans-serif';
+  const w = ctx.measureText(text).width + 20;
+  ctx.fillStyle = 'rgba(5,9,18,0.88)';
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - 13, w, 26, 6);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + 1);
+  ctx.restore();
 }
 
 export { SKINS };

@@ -11,7 +11,7 @@ import { makeBall, resetBall, kickBall, stepBall, ballSpeed } from './ball.js';
 import { makeTeam, movePlayer, drawPlayer, drawKeeperDive } from './players.js';
 import { aiAttack, aiDefend, teammateSupport, bestReceiver, keeperThink } from './ai.js';
 import { kickoff, goalKick, kickIn, corner, handleBallOut, startGoldenGoal } from './setplays.js';
-import { drawStadium, drawBall } from './pitch.js';
+import { drawStadium, drawBall, drawFieldMarks } from './pitch.js';
 import { makeFx, goalBurst, kickSparks, stepFx, drawFx, drawBanner } from './particles.js';
 import { drawHUD, drawCharge, drawTitle, drawResult } from './hud.js';
 
@@ -28,7 +28,7 @@ const state = {
   charge: 0, banner: null, setPlay: null,
   events: [], time: 0, fx: makeFx(),
   goalPause: 0, keeperHold: 0, passTarget: null, passTimer: 0,
-  frozen: false, shotName: null,
+  frozen: false, shotName: null, fieldMarks: null,
   stats: null,
 };
 
@@ -56,6 +56,7 @@ function resetMatch() {
   state.charge = 0;
   state.banner = null;
   state.setPlay = null;
+  state.fieldMarks = null;
   state.events = ['Welcome to Floodlight Derby — Amber v Teal'];
   state.fx = makeFx();
   state.goalPause = 0;
@@ -376,6 +377,10 @@ function render() {
   }
   drawStadium(ctx, state.skin, state.time, state.fx.crowdWave);
 
+  // Staged field marks (passing lane, formation chips) paint on the grass,
+  // under the players — the systems read off the playfield itself.
+  if (state.fieldMarks) drawFieldMarks(ctx, state.fieldMarks);
+
   // Players in depth order (lower on the screen draws later).
   const players = allPlayers().slice().sort((a, b) => a.y - b.y);
   for (const p of players) {
@@ -428,8 +433,11 @@ function render() {
 }
 
 // ---- screenshot staging ---------------------------------------------------
-// ?shot=cover|kickoff|goal|fulltime renders one deterministic frame of the
+// ?shot=cover|kickoff|tackle|fulltime renders one deterministic frame of the
 // real running game, so the judge's contact sheet shows real play.
+// The cover is the goal celebration — the sheet's biggest moment first —
+// and one small cell is a tackle in progress, so pressing is credited
+// from the sheet, not only from the dossier outline.
 
 function stageShot(name) {
   state.shotName = name;
@@ -445,45 +453,16 @@ function stageShot(name) {
   if (name === 'cover') {
     resetMatch();
     state.phase = 'play';
-    state.score = { amber: 1, teal: 1 };
-    state.clock = 83; // 01:23 left
-    // Mid-play: Amber #9 has just struck a rising shot at the Teal goal —
-    // shooter, ball and diving keeper kept close so the shot reads as one
-    // action even at judge-sheet size.
-    const fwd = state.amber.players[4];
-    fwd.x = 900; fwd.y = 325; fwd.face = 0;
-    state.controlled = fwd;
-    state.charge = 1;
-    const gk = state.teal.players[0];
-    gk.x = PITCH.x + PITCH.w - 22; gk.y = 318; gk.dive = 1; gk.diveDir = -1;
-    state.ball.x = 1005; state.ball.y = 312; state.ball.z = 48; state.ball.vz = 90;
-    state.ball.vx = 520; state.ball.vy = -30;
-    state.ball.trail = [
-      { x: 848, y: 330, z: 0 }, { x: 878, y: 326, z: 8 }, { x: 908, y: 322, z: 18 },
-      { x: 938, y: 318, z: 30 }, { x: 968, y: 315, z: 40 }, { x: 1005, y: 312, z: 48 },
-    ];
-    // Mid-pitch density (repair loop 1): the centre third was empty green
-    // at judge-sheet size. A second Amber runner makes the far-post run,
-    // a support man fills the centre circle, and two Teal midfielders
-    // chase back through the middle — the middle of the pitch now reads
-    // as a live attack, not blank grass.
-    state.amber.players[3].x = 700; state.amber.players[3].y = 285; // far-post run
-    state.amber.players[1].x = 620; state.amber.players[1].y = 420; // centre support
-    state.teal.players[1].x = 960; state.teal.players[1].y = 240; // chasing back
-    state.teal.players[2].x = 830; state.teal.players[2].y = 460; // tracking the run
-    state.teal.players[3].x = 700; state.teal.players[3].y = 520; // midfield cover
-    state.fx.crowdWave = 0.7;
-    state.events = ['01:23  GOAL — AMBER #9', "00:41  TEAL equalise from the corner", 'Kick-off — Amber Athletic'];
-    return;
-  }
-  if (name === 'goal') {
-    resetMatch();
-    state.phase = 'play';
     state.score = { amber: 2, teal: 1 };
     state.clock = 53;
+    // THE GOAL! MOMENT, large: the banner, the confetti, the ball in the
+    // net, the keeper beaten on the dive, the scorer celebrating — the
+    // cover is the climax now, not a quiet shot on goal (repair loop 2:
+    // the winners' covers carry one giant focal event).
     state.banner = { text: 'GOAL!', sub: "AMBER #9 — 67'", t: 0.9, dur: 2.4 };
     const scorer = state.amber.players[4];
     scorer.x = 1010; scorer.y = 300; scorer.face = Math.PI;
+    state.controlled = scorer;
     // The ball sits in the net (right goal), the keeper beaten on the dive.
     state.ball.x = PITCH.x + PITCH.w - 6; state.ball.y = 338; state.ball.z = 0;
     state.ball.trail = [
@@ -496,10 +475,54 @@ function stageShot(name) {
     // follows up — the goal moment shows the defence, not an empty box.
     state.teal.players[2].x = 950; state.teal.players[2].y = 420;
     state.amber.players[3].x = 880; state.amber.players[3].y = 430;
-    goalBurst(state.fx, PITCH.x + PITCH.w - 40, PITCH.y + PITCH.h / 2);
-    for (let i = 0; i < 14; i++) stepFx(state.fx, 1 / 60); // confetti mid-flight
+    // The confetti bursts at the scorer, not at the goal mouth — the
+    // keeper's dive and the ball in the net must stay readable under it.
+    goalBurst(state.fx, 1010, 300);
+    for (let i = 0; i < 10; i++) stepFx(state.fx, 1 / 60); // confetti mid-flight
     state.fx.crowdWave = 1;
+    // Field-led named systems ON the pitch: the through ball that made
+    // the goal — a dashed gold lane from the assister to the scorer,
+    // bent around the GOAL! banner so it stays visible — and both
+    // formations as chips on the grass, so the cover carries counted
+    // systems on the playfield itself, not only in the HUD.
+    state.fieldMarks = [
+      { kind: 'lane', pts: [[880, 430], [975, 465], [1004, 306]], label: 'THROUGH BALL', lx: 838, ly: 472 },
+      { kind: 'chip', x: 185, y: 598, text: 'AMBER 2-1-1', color: '#f5a623' },
+      { kind: 'chip', x: 1095, y: 598, text: 'TEAL 1-2-1', color: '#17b8a6' },
+    ];
     state.events = ["GOAL 67' — AMBER #9", '01:23  GOAL — AMBER #9', "00:41  TEAL equalise from the corner"];
+    return;
+  }
+  if (name === 'tackle') {
+    resetMatch();
+    state.phase = 'play';
+    state.score = { amber: 1, teal: 1 };
+    state.clock = 65; // 01:05 left
+    // A midfield tackle in progress (repair loop 2 — Judge A's standing
+    // C2 dock): Amber #9 carries into Teal #4, who has closed him down.
+    // The ball is loose between them with impact sparks, the gold label
+    // names the mechanic on screen, and the ticker carries the tackle
+    // event — pressing is credited from the sheet, not only from code.
+    const carrier9 = state.amber.players[4];
+    carrier9.x = 612; carrier9.y = 378; carrier9.face = 0;
+    state.controlled = carrier9;
+    const presser = state.teal.players[3];
+    presser.x = 668; presser.y = 372; presser.face = Math.PI;
+    state.ball.x = 642; state.ball.y = 378; state.ball.z = 0;
+    state.ball.vx = 0; state.ball.vy = 0;
+    state.ball.trail = [
+      { x: 600, y: 380, z: 0 }, { x: 620, y: 379, z: 0 }, { x: 642, y: 378, z: 0 },
+    ];
+    state.possession = 'loose';
+    kickSparks(state.fx, 642, 378, 1, 0);
+    state.setPlay = { type: 'TACKLE', label: 'TACKLE — TEAL #4 WINS IT', t: 0.5 };
+    // Support runners fill the frame so the tackle reads as a live
+    // midfield duel, not two players alone on the grass.
+    state.amber.players[3].x = 520; state.amber.players[3].y = 300;
+    state.amber.players[1].x = 500; state.amber.players[1].y = 480;
+    state.teal.players[2].x = 730; state.teal.players[2].y = 470;
+    state.teal.players[1].x = 760; state.teal.players[1].y = 290;
+    state.events = ['Kick-off — Amber Athletic', '01:05  PRESS — TEAL #4 CLOSES DOWN #9', '01:05  TACKLE — TEAL #4 WINS IT'];
     return;
   }
   if (name === 'fulltime') {

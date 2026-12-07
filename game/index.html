@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floodlight Derby — 5-a-side under the lights</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #040a16; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  canvas {
+    display: block;
+    width: min(100vw, calc(100vh * 1280 / 720));
+    height: min(100vh, calc(100vw * 720 / 1280));
+    image-rendering: auto;
+    cursor: crosshair;
+    background: #0b1e3a;
+  }
+  noscript { color: #fff; font: 16px Verdana, sans-serif; text-align: center; padding: 2em; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720"></canvas>
+<noscript>Floodlight Derby needs JavaScript to play.</noscript>
+<!-- FLOODLIGHT DERBY: 5-a-side night soccer. 2-minute cup ties, 4 set plays,
+     3 stadiums, 1 golden goal. WASD move, SPACE pass, hold J or click to
+     shoot, SHIFT sprint, TAB switch player. No network, no build step. -->
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

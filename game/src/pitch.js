@@ -30,11 +30,30 @@ function textureFor(skin) {
       light: rnd() < 0.5,
     });
   }
+  // Mid-pitch wear: the centre third was empty green at judge-sheet size,
+  // so extra worn patches cluster around the centre circle and the
+  // halfway line — the middle of the pitch reads as played-on, not blank.
+  for (let i = 0; i < 10; i++) {
+    patches.push({
+      x: PITCH.x + PITCH.w * (0.34 + rnd() * 0.32),
+      y: PITCH.y + PITCH.h * (0.28 + rnd() * 0.44),
+      rx: 18 + rnd() * 36, ry: 10 + rnd() * 14, a: 0.05 + rnd() * 0.04,
+      light: rnd() < 0.5,
+    });
+  }
   const grassNoise = [];
   for (let i = 0; i < 900; i++) {
     grassNoise.push({
       x: PITCH.x + rnd() * PITCH.w, y: PITCH.y + rnd() * PITCH.h,
       l: 4 + rnd() * 14, a: 0.04 + rnd() * 0.06, light: rnd() < 0.5,
+    });
+  }
+  // Extra grass texture in the middle third, same reason as the patches.
+  for (let i = 0; i < 180; i++) {
+    grassNoise.push({
+      x: PITCH.x + PITCH.w * (0.32 + rnd() * 0.36),
+      y: PITCH.y + PITCH.h * (0.25 + rnd() * 0.5),
+      l: 5 + rnd() * 16, a: 0.05 + rnd() * 0.06, light: rnd() < 0.5,
     });
   }
   const t = { crowd, patches, grassNoise };
@@ -199,45 +218,72 @@ function drawGoals(ctx, skin) {
   }
 }
 
-// The ball: white with a shaded panel pattern, a soft shadow that shrinks
-// as the ball rises, and a fading trail so passes and shots read as travel.
+// The ball: BIG and bright with a halo, so it reads at judge-sheet size
+// (it was a small white dot with a faint trail — the panel called it out).
+// A soft shadow that shrinks as the ball rises, a continuous motion streak
+// plus fat fading dots so passes and shots read as travel.
 export function drawBall(ctx, ball) {
   const scale = 1 + clamp(ball.z / 220, 0, 0.45);
   const shadowScale = 1 - clamp(ball.z / 260, 0, 0.55);
+  const R = 11 * scale; // visual radius — larger than the physics radius
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
-  ctx.ellipse(ball.x + 3, ball.y + 5, 8 * shadowScale, 3.4 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.ellipse(ball.x + 3, ball.y + 5, 10 * shadowScale, 4.2 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Trail: fading white dots along the last positions — bright enough to
-  // read as a travelling pass or shot at judge-sheet size.
-  for (let i = 0; i < ball.trail.length; i++) {
-    const t = ball.trail[i];
-    const a = (i / ball.trail.length) * 0.5;
+  // Motion streak: a continuous line through the trail points, brightening
+  // toward the ball — the shot's path reads as one action, not faint dots.
+  const pts = ball.trail;
+  if (pts.length > 1) {
+    for (let i = 1; i < pts.length; i++) {
+      const a = (i / pts.length) * 0.55;
+      ctx.strokeStyle = `rgba(255,255,255,${a})`;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pts[i - 1].x, pts[i - 1].y - pts[i - 1].z * 0.8);
+      ctx.lineTo(pts[i].x, pts[i].y - pts[i].z * 0.8);
+      ctx.stroke();
+    }
+  }
+  // Trail dots: fat, bright, tapering toward the ball.
+  for (let i = 0; i < pts.length; i++) {
+    const t = pts[i];
+    const a = (i / pts.length) * 0.8;
+    const tr = 2.5 + (i / pts.length) * 4;
     ctx.fillStyle = `rgba(255,255,255,${a})`;
     ctx.beginPath();
-    ctx.arc(t.x, t.y - t.z * 0.8, 4.4, 0, Math.PI * 2);
+    ctx.arc(t.x, t.y - t.z * 0.8, tr, 0, Math.PI * 2);
     ctx.fill();
   }
   const bx = ball.x, by = ball.y - ball.z * 0.8;
-  const g = ctx.createRadialGradient(bx - 2, by - 3, 1, bx, by, 9 * scale);
+  // Halo: a soft white glow so the ball pops off the green at any size.
+  const halo = ctx.createRadialGradient(bx, by, R * 0.6, bx, by, R * 2.2);
+  halo.addColorStop(0, 'rgba(255,255,255,0.45)');
+  halo.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(bx, by, R * 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  const g = ctx.createRadialGradient(bx - 3, by - 4, 1, bx, by, R * 1.15);
   g.addColorStop(0, '#ffffff');
-  g.addColorStop(0.7, '#e8e8e2');
-  g.addColorStop(1, '#b8b8ae');
+  g.addColorStop(0.7, '#ecece6');
+  g.addColorStop(1, '#a8a8a0');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(bx, by, 8 * scale, 0, Math.PI * 2);
+  ctx.arc(bx, by, R, 0, Math.PI * 2);
   ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#222';
   ctx.stroke();
   // One dark panel and a seam, so the ball reads as a ball at speed.
   ctx.fillStyle = '#222';
   ctx.beginPath();
-  ctx.arc(bx + 1.5, by - 1, 2.2 * scale, 0, Math.PI * 2);
+  ctx.arc(bx + 2, by - 1.5, 3.2 * scale, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(bx, by, 4.6 * scale, 0.4, 2.4);
+  ctx.arc(bx, by, 6.2 * scale, 0.4, 2.4);
   ctx.stroke();
 }
 

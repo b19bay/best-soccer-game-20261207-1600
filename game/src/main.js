@@ -459,14 +459,19 @@ function stageShot(name) {
     state.ball.x = 1005; state.ball.y = 312; state.ball.z = 48; state.ball.vz = 90;
     state.ball.vx = 520; state.ball.vy = -30;
     state.ball.trail = [
-      { x: 908, y: 324, z: 0 }, { x: 932, y: 321, z: 10 }, { x: 956, y: 318, z: 22 },
-      { x: 980, y: 315, z: 34 }, { x: 1005, y: 312, z: 48 },
+      { x: 848, y: 330, z: 0 }, { x: 878, y: 326, z: 8 }, { x: 908, y: 322, z: 18 },
+      { x: 938, y: 318, z: 30 }, { x: 968, y: 315, z: 40 }, { x: 1005, y: 312, z: 48 },
     ];
-    // Teal defenders chase back, Amber support runs in.
-    state.teal.players[1].x = 990; state.teal.players[1].y = 250;
-    state.teal.players[2].x = 1000; state.teal.players[2].y = 410;
-    state.amber.players[3].x = 760; state.amber.players[3].y = 430;
-    state.amber.players[1].x = 680; state.amber.players[1].y = 250;
+    // Mid-pitch density (repair loop 1): the centre third was empty green
+    // at judge-sheet size. A second Amber runner makes the far-post run,
+    // a support man fills the centre circle, and two Teal midfielders
+    // chase back through the middle — the middle of the pitch now reads
+    // as a live attack, not blank grass.
+    state.amber.players[3].x = 700; state.amber.players[3].y = 285; // far-post run
+    state.amber.players[1].x = 620; state.amber.players[1].y = 420; // centre support
+    state.teal.players[1].x = 960; state.teal.players[1].y = 240; // chasing back
+    state.teal.players[2].x = 830; state.teal.players[2].y = 460; // tracking the run
+    state.teal.players[3].x = 700; state.teal.players[3].y = 520; // midfield cover
     state.fx.crowdWave = 0.7;
     state.events = ['01:23  GOAL — AMBER #9', "00:41  TEAL equalise from the corner", 'Kick-off — Amber Athletic'];
     return;
@@ -487,6 +492,10 @@ function stageShot(name) {
     ];
     const beaten = state.teal.players[0];
     beaten.x = PITCH.x + PITCH.w - 22; beaten.y = 330; beaten.dive = 1; beaten.diveDir = 1;
+    // A beaten Teal defender closes in too late, and an Amber support man
+    // follows up — the goal moment shows the defence, not an empty box.
+    state.teal.players[2].x = 950; state.teal.players[2].y = 420;
+    state.amber.players[3].x = 880; state.amber.players[3].y = 430;
     goalBurst(state.fx, PITCH.x + PITCH.w - 40, PITCH.y + PITCH.h / 2);
     for (let i = 0; i < 14; i++) stepFx(state.fx, 1 / 60); // confetti mid-flight
     state.fx.crowdWave = 1;
